@@ -66,7 +66,10 @@ projeto, via script abaixo. Formato alinhado ao gateway LabAI-Comply
 
 Campos: `ts` ISO-8601, `ferramenta` + versão, `fase_pesquisa` (concepção,
 redação, análise de dados, submissão), `finalidade`, `verificacao` (o que o
-humano conferiu). **Append-only** — nunca edite linha antiga; erro novo = linha
+humano conferiu). Opcional: `local` — onde o conteúdo foi empregado no
+produto (ex.: "Seção 5, Tabela 2"); exigido para submissões SBC
+(Código de Conduta Art. 2º, III), além da Portaria.
+**Append-only** — nunca edite linha antiga; erro novo = linha
 nova. Rodar `declare.py log` em cada tarefa parece burocracia; é o que
 transforma a declaração final em relatório gerado em vez de reconstrução de
 memória meses depois.
@@ -155,6 +158,7 @@ DECLARAÇÃO DE USO DE INTELIGÊNCIA ARTIFICIAL GENERATIVA
 
 Os autores declaram o uso das seguintes ferramentas de IAG:
 - <ferramenta> — fase: <fase_pesquisa> — finalidade: <finalidade>
+  [— local: <onde empregado no produto, quando registrado>]
 
 O conteúdo gerado foi revisado e validado pelos autores, que assumem
 integral responsabilidade pelo texto final, incluindo exatidão de citações,

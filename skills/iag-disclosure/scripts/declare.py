@@ -21,14 +21,18 @@ LOG = Path("ai-log.jsonl")
 PHASES = ("concepcao", "redacao", "analise de dados", "submissao", "correcao de log")
 
 
-def log_entry(tool: str, phase: str, purpose: str, note: str | None) -> dict:
-    return {
+def log_entry(tool: str, phase: str, purpose: str, note: str | None,
+              local: str | None = None) -> dict:
+    e = {
         "ts": datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),
         "ferramenta": tool,
         "fase_pesquisa": phase,
         "finalidade": purpose,
         "verificacao": note or "humana; revisado e aprovado pelo pesquisador",
     }
+    if local:
+        e["local"] = local
+    return e
 
 
 def read_entries(path: Path) -> list[dict]:
@@ -63,7 +67,7 @@ def render(entries: list[dict]) -> str:
         )
     seen: dict[tuple, dict] = {}
     for e in entries:
-        key = (e["ferramenta"], e["fase_pesquisa"], e["finalidade"])
+        key = (e["ferramenta"], e["fase_pesquisa"], e["finalidade"], e.get("local"))
         if key not in seen:
             seen[key] = e  # primeira ocorrência; log é append-only
     lines = [
@@ -72,8 +76,11 @@ def render(entries: list[dict]) -> str:
         "",
         "Os autores declaram o uso das seguintes ferramentas de IAG:",
     ]
-    for tool, phase, purpose in seen:
-        lines.append(f"- {tool} — fase: {phase} — finalidade: {purpose}")
+    for tool, phase, purpose, local in seen:
+        entry = f"- {tool} — fase: {phase} — finalidade: {purpose}"
+        if local:
+            entry += f" — local: {local}"
+        lines.append(entry)
     lines += [
         "",
         "O conteúdo gerado foi revisado e validado pelos autores, que assumem",
@@ -215,6 +222,9 @@ def main() -> None:
     pl.add_argument("--phase", required=True, choices=PHASES)
     pl.add_argument("--purpose", required=True)
     pl.add_argument("--note", help="verificação humana realizada")
+    pl.add_argument("--local", help="onde o conteúdo foi empregado no produto "
+                    "(ex.: \"Seção 5, Tabela 2\") — exigido pelo Código de "
+                    "Conduta SBC Art. 2º, III")
 
     pr = sub.add_parser("render", help="gera declaração a partir do log")
     pr.add_argument("--log", default=str(LOG))
@@ -231,7 +241,7 @@ def main() -> None:
 
     args = p.parse_args()
     if args.cmd == "log":
-        entry = log_entry(args.tool, args.phase, args.purpose, args.note)
+        entry = log_entry(args.tool, args.phase, args.purpose, args.note, args.local)
         with LOG.open("a", encoding="utf-8") as f:
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")
         print(f"registrado: {LOG} ({entry['ferramenta']} / {entry['fase_pesquisa']})")
@@ -273,6 +283,16 @@ def selftest() -> None:
             text = render(read_entries(LOG))
             assert text.count("omp.sh (glm-5.3-flash)") == 1, "dedup falhou"
             assert "fase: redacao" in text and "revisao linguistica" in text
+
+            # --local: campo entra no log e na declaração (Código de Conduta
+            # SBC, Art. 2º, III — "descrever onde foram empregadas")
+            sys.argv = ["declare.py", "log", "--tool", "claude-code",
+                        "--phase", "redacao", "--purpose", "gerar tabela",
+                        "--local", "Seção 5, Tabela 2"]
+            main()
+            text = render(read_entries(LOG))
+            assert "local: Seção 5, Tabela 2" in text
+            assert text.count("fase: redacao") == 2, "local distinto não pode dedup"
 
             # render sem log: declaração negativa
             Path(LOG).unlink()
